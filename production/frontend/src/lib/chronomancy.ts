@@ -8,7 +8,7 @@
 import { properModulo } from "~/lib/utils";
 import { DAYS, DEADLINE_TYPES } from "./constants";
 import { FormatDateStr, dateToDateString } from "./formatting";
-import { Booking, Tracer, TracershopState } from "~/dataclasses/dataclasses";
+import { Booking, Project, Tracer, TracershopState } from "~/dataclasses/dataclasses";
 
 /**
  * Function to get today, mainly here to make testing easier as this can be mocked
@@ -500,4 +500,16 @@ export function is_child_booking(booking: Booking, today?: Date) : boolean {
   const timeDelta = new TimeDelta(today, patient_birth_date);
 
   return timeDelta.years < 18;
+}
+
+/**
+ * Projects have a start- and an end-date. This function returns true if the
+ * passed date is within the projects date range.
+ * @param project
+ * @param today
+ * @returns
+ */
+export function canPlaceProjectOrderAtDate(project: Project, today: Date) : boolean {
+  const dateRange = new DateRange(project.start_date, project.end_date)
+  return dateRange.in_range(today);
 }

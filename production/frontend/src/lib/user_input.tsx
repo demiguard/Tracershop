@@ -110,6 +110,25 @@ export function parseIPInput(input: string, header=""): [boolean, string]{
   return [true, input];
 }
 
+export function parseIPInputBind(input: string, header=""){
+  return () => {
+    const valid = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/.test(input);
+
+    if(!valid){
+      return {
+        id : header,
+        valid : false,
+        value : `${header} er ikke formatteret som en IP addresse`,
+      };
+    }
+    return {
+      valid : true,
+      value : input,
+      id : header
+    };
+  }
+}
+
 /** Checks if a string is a valid port number
  */
 export function parsePortInput(input: string, header=""): ValidNumber{

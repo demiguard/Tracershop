@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Card, Collapse, Col, Row } from "react-bootstrap";
-import { ActivityDeliveryTimeSlot, ActivityOrder } from "~/dataclasses/dataclasses";
+import { ActivityDeliveryTimeSlot, ActivityOrder, Tracer } from "~/dataclasses/dataclasses";
 import { dateToDateString, nullParser, renderDateTime } from "~/lib/formatting";
 import { ORDER_STATUS, PROP_ACTIVE_DATE, PROP_ACTIVE_TRACER, PROP_COMMIT, PROP_ON_CLOSE } from "~/lib/constants";
 import { cssAlignRight, cssCenter } from "~/lib/styles";
@@ -8,7 +8,7 @@ import { DATA_ACTIVITY_ORDER, DATA_ISOTOPE, DATA_PROJECT_ACTIVITY } from "~/lib/
 import { ActivityDeliveryIcon, CalculatorIcon, StatusIcon } from "~/components/injectable/icons"
 import { TracershopInputGroup } from "~/components/injectable/inputs/tracershop_input_group";
 import { CalculatorModal } from "~/components/modals/calculator_modal";
-import { combineDateAndTimeStamp, getWeekNumber } from "~/lib/chronomancy";
+import { canPlaceProjectOrderAtDate, combineDateAndTimeStamp, getWeekNumber } from "~/lib/chronomancy";
 import { dataClassExists, nullify } from "~/lib/utils";
 import { useTracershopState, useWebsocket } from "~/contexts/tracer_shop_context";
 import { parseDanishPositiveNumberInput } from "~/lib/user_input";
@@ -45,7 +45,10 @@ function ShopOrderRow({order, calculatorActivity}: ShowOrderRowProps){
   const projectMapping = useProjectMapping();
 
   const validProjects = projectMapping.endpointsToProjects.get(endpoint.id, []).filter(
-    (pid) => { const p = state.project.get(pid); return p.tracer === tracer.id; }
+    (pid) => {
+      const p = state.project.get(pid);
+      return p.tracer === tracer.id && canPlaceProjectOrderAtDate(p, state.today);
+    }
   ).map((pid) => state.project.get(pid));
 
   const [displayActivity, setDisplayActivity] = useState(() => {
@@ -59,14 +62,11 @@ function ShopOrderRow({order, calculatorActivity}: ShowOrderRowProps){
     return "";
   });
   const [displayProject, setDisplayProject] = useState("")
-
   const projectOptions = [...toOptions(validProjects), new Option("", "-----------")]
-
   const [activityError, setActivityError] = useErrorState();
 
   //Effects
   useEffect(() => {
-    console.log("Effect Trigger!")
     const weekNumberPrevious = weekNumberRef.current;
     const previousStandardOrder = standardOrderIndex.getStandardOrder(timeSlot, weekNumberPrevious);
     const weekNumber = getWeekNumber(state.today);
@@ -176,14 +176,16 @@ function ShopOrderRow({order, calculatorActivity}: ShowOrderRowProps){
       </Col>
       <Optional exists={validProjects.length > 0}>
         <Col xs={2}>
-          <Select
-            canEdit={canEdit}
-            options={projectOptions}
-            onChange={(event) => {
-              setDisplayProject(event.target.value)
-            }}
-            value={displayProject}
-          />
+          <TracershopInputGroup>
+            <Select
+              canEdit={canEdit}
+              options={projectOptions}
+              onChange={(event) => {
+                setDisplayProject(event.target.value)
+              }}
+              value={displayProject}
+            />
+            </TracershopInputGroup>
           </Col>
       </Optional>
       <Col xs={1} style={cssAlignRight}>

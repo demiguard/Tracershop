@@ -230,3 +230,43 @@ export function parseTextBind(input: string, header: string, minCharacters: numb
     }
   }
 }
+
+export function parseRegexText(input : string, header: string, minCharacters: number, maxCharacters: number, regex: RegExp, regexErrorMessage: string){
+  return () => {
+    const text = parseTextBind(input, header, minCharacters, maxCharacters)();
+
+    if (!text.valid){
+      return text
+    }
+
+    if(!regex.test(input)){
+      return {
+        valid : false,
+        id : header,
+        error : regexErrorMessage // This is like impossible to generate based on the regex
+      }
+    }
+
+    return text;
+  }
+}
+
+export function parseNegatedRegexText(input : string, header: string, minCharacters: number, maxCharacters: number, regex: RegExp, regexErrorMessage: string){
+  return () => {
+    const text = parseTextBind(input, header, minCharacters, maxCharacters)();
+
+    if (!text.valid){
+      return text
+    }
+
+    if(regex.test(input) === null){
+      return {
+        valid : false,
+        id : header,
+        error : regexErrorMessage // This is like impossible to generate based on the regex
+      }
+    }
+
+    return text;
+  }
+}
