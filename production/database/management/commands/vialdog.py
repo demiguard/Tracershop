@@ -28,8 +28,7 @@ from database.models import Vial, ServerConfiguration, Printer
 from database.utils import can_be_saved
 from lib.parsing import parse_val_file, update_customer_mapping,\
   update_tracer_mapping, parse_data_frame_row_to_vial
-from lib.formatting import toDateTime
-from lib.printing import print_documents_for_vial, print_label_for_vial
+from lib.printing import print_documents_for_vial, schedule_vial_print
 from shared_constants import WEBSOCKET_MESSAGE_ID, WEBSOCKET_DATA,\
   WEBSOCKET_REFRESH, DATA_VIAL, WEBSOCKET_SERVER_MESSAGES, SUCCESS_STATUS_CRUD,\
   WEBSOCKET_MESSAGE_STATUS
@@ -93,7 +92,7 @@ def handle_vial_file(path: Path):
     print_documents_for_vial(vial, server_config.active_printer)
 
   if server_config.active_label_printer is not None:
-    print_label_for_vial(vial, server_config.active_label_printer)
+    async_to_sync(schedule_vial_print)(vial.id)
 
   send_vials_to_frontend([vial])
   logger.info(f"Send vial to service, Deleting file: {path}")
@@ -223,8 +222,6 @@ class Command(BaseCommand):
 
     run_cleanup()
 
-    logger.debug(f"Started with tracer mapping: {tracer_mapping}")
-    logger.debug(f"Started with customer mapping: {customer_mapping}")
     observer = Observer()
     observer.schedule(VialFileHandler(), VIAL_WATCHER_FILE_PATH, recursive=True)
     observer.start()
