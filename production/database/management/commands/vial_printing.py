@@ -44,6 +44,7 @@ from channels.layers import BaseChannelLayer, get_channel_layer
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.management import BaseCommand, CommandError
+from django.db import close_old_connections
 
 from constants import DEBUG_LOGGER, ERROR_LOGGER
 from database.TracerShopModels.customerModels import Vial
@@ -123,6 +124,7 @@ class Command(BaseCommand):
       return
 
     try:
+      close_old_connections()
       vial = Vial.objects.get(pk=msg[DATA_VIAL])
     except ObjectDoesNotExist:
       logger = getLogger(ERROR_LOGGER)
