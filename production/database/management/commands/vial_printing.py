@@ -68,6 +68,7 @@ from zoneinfo import ZoneInfo
 # Third party Modules
 from asgiref.sync import sync_to_async
 from channels.layers import BaseChannelLayer, get_channel_layer
+from channels.db import database_sync_to_async
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.management import BaseCommand, CommandError
@@ -130,8 +131,6 @@ class Command(BaseCommand):
       raise CommandError("Unable to aquire channel layer")
 
     synchronizer = asyncio.create_task(self.synchronize(layer, stop_event, vial_queue))
-    consumer = Thread(target=self.consume, args=(thread_event, vial_queue))
-    consumer.start()
 
     await synchronizer
     await stop_event.wait()
@@ -224,22 +223,8 @@ rf"""
         except TimeoutError:
           continue
 
-        queue.put(msg)
+        await database_sync_to_async(self.handle_print_event)(msg)
     except BaseException:
       import traceback;
       traceback.print_exc()
       raise
-
-  def consume(self, thread_event: ThreadEvent, queue: Queue):
-    logger = getLogger(DEBUG_LOGGER)
-    logger.info("Hello from vial printing consumer thread!")
-    while not thread_event.is_set():
-      try:
-        msg = queue.get(timeout=5.0)
-      except Empty:
-        continue
-
-      try:
-        self.handle_print_event(msg)
-      finally:
-        queue.task_done()
