@@ -1,5 +1,7 @@
 """This file is a small script, that handel printing vial labels.
 
+# < - > this is legacy!
+
 The way this works is that you write data to a small file in the format:
 $Customer,DD/MM/YY,$Batch,$Activity MBq,$Volume,$dispence,$Expiry
 For example:
@@ -23,9 +25,34 @@ Anywho to solve this and enforce the sequential nature of the pipeline:
 - Scheduler, runs async, and the it's job is put things into a sequential queue
 where the consumer can handle each task sequential.
 - Consumer a thread that reads off a queue and does the printing sequentially
-
-
 """
+
+PRINT_TEMPLATE = \
+r"""
+^XA
+^CI0
+^FO7,159^A0N,50^FH\^FDFluor-18-FDG (DKR14)^FS
+^FO7,321^A0N,38^FH\^FDAnv. inden:^FS
+^FO7,372^A0N,38^FH\^FDOpbevaring:^FS
+^FO628,219^A0N,38^FH\^FDDato:^FS
+^FO7,219^A0N,38^FH\^FDBatch nr.:^FS
+^FO557,372^A0N,38^FH\^FDSign:.............................^FS
+^FO243,374^A0N,38^FH\^FD0 - 25 \F8C^FS
+^FO246,321^A0N,38^FH\^FD29/11/23 kl 17:24^FS
+^FO4,270^A0N,38^FH\^FDAktivitet:^FS
+^FO246,270^A0N,38^FH\^FD24823 MBq @ kl 08:08^FS
+^FO633,270^A0N,38^FH\^FDVol.:^FS
+^FO903,329^A0N,25^FH\^FDQuadra^FS
+^FO739,220^A0N,38^FH\^FD29/11/23^FS
+^FO736,270^A0N,38^FH\^FD14.87 ml^FS
+^FO237,219^A0N,38^FH\^FDFDGF-231129-1^FS
+^FO909,300^A0N,25^FH\^FDModtager:^FS
+^PQ1
+^XZ
+"""
+
+
+
 
 import asyncio
 import signal
@@ -140,42 +167,54 @@ class Command(BaseCommand):
 
     printer = server_config.active_label_printer
 
-    expiry_time = vial.expiry if vial.expiry is not None else datetime.combine(vial.fill_date, vial.fill_time, tzinfo=ZoneInfo("Europe/Copenhagen")) + timedelta(hours=8)
-    #example file content:
-    #petf2,12/11/26,FDGF-261112-1,23132 MBq,12.72 ml,07:54,17:07
-    formatted_vial_data: list[str] = [
-      vial.owner.short_name if vial.owner is not None else "ukendt",
-      f"{format_time_number(vial.fill_date.day)}/{format_time_number(vial.fill_date.month)}/{format_time_number(vial.fill_date.year)[2:]}",
-      vial.lot_number,
-      f"{int(vial.activity)} MBq",
-      f"{vial.volume} ml",
-      f"{format_time_number(vial.fill_time.hour)}:{format_time_number(vial.fill_time.minute)}",
-      f"{format_time_number(expiry_time.hour)}:{format_time_number(expiry_time.minute)}"
-    ]
+    expiry_time = vial.expiry if vial.expiry is not None else\
+      datetime.combine(vial.fill_date, vial.fill_time, tzinfo=ZoneInfo("Europe/Copenhagen")) + timedelta(hours=8)
 
-    with self.ARG_NAME_LABEL_DATA_FILE.open("w") as fp:
-      fp.write(",".join(formatted_vial_data))
+    rendered_owner = vial.owner.short_name if vial.owner is not None else "ukendt",
+    rendered_date = f"{format_time_number(vial.fill_date.day)}/{format_time_number(vial.fill_date.month)}/{format_time_number(vial.fill_date.year)[2:]}"
+    rendered_activity = int(vial.activity)
+    rendered_expiry_time = f"{format_time_number(expiry_time.hour)}:{format_time_number(expiry_time.minute)}"
+    rendered_fill_time = f"{format_time_number(vial.fill_time.hour)}:{format_time_number(vial.fill_time.minute)}",
+    rendered_volume = str(vial.volume)
+    rendered_batch_nr = vial.lot_number
 
-    glabel_batch_command = self.ARG_NAME_GLABEL_COMMAND.split(" ") + [self.ARG_NAME_GLABEL_FILE, f"--output={str(self.ARG_NAME_LABEL_OUTPUT)}"]
-
+    print_command = \
+rf"""
+^XA
+^CI0
+^FO7,159^A0N,50^FH\^FDFluor-18-FDG (DKR14)^FS
+^FO7,321^A0N,38^FH\^FDAnv. inden:^FS
+^FO7,372^A0N,38^FH\^FDOpbevaring:^FS
+^FO628,219^A0N,38^FH\^FDDato:^FS
+^FO7,219^A0N,38^FH\^FDBatch nr.:^FS
+^FO557,372^A0N,38^FH\^FDSign:.............................^FS
+^FO243,374^A0N,38^FH\^FD0 - 25 \F8C^FS
+^FO246,321^A0N,38^FH\^FD{rendered_date} kl {rendered_expiry_time}^FS
+^FO4,270^A0N,38^FH\^FDAktivitet:^FS
+^FO246,270^A0N,38^FH\^FD{rendered_activity} MBq @ kl {rendered_fill_time}^FS
+^FO633,270^A0N,38^FH\^FDVol.:^FS
+^FO739,220^A0N,38^FH\^FD{rendered_date}^FS
+^FO736,270^A0N,38^FH\^FD{rendered_volume} ml^FS
+^FO237,219^A0N,38^FH\^FD{rendered_batch_nr}^FS
+^FO909,300^A0N,25^FH\^FDModtager:^FS
+^FO903,329^A0N,25^FH\^FD{rendered_owner}^FS
+^PQ1
+^XZ
+"""
+    printing_command = ["lp", "-d", printer.name, str(self.ARG_NAME_LABEL_OUTPUT)]
     try:
-      subprocess.run(glabel_batch_command, check=True)
-    except:
+      subprocess.run(
+        printing_command,
+        input=print_command.encode(),
+        check=True
+      )
+    except subprocess.CalledProcessError as exception:
       logger = getLogger(ERROR_LOGGER)
-      return
+      logger.error(f"Print command: {printing_command} had the following error:")
+      logger.error(f"  - Status: {exception.returncode}")
+      logger.error(f"  - stdout: {exception.stdout}")
+      logger.error(f"  - stderr: {exception.stderr}")
 
-    printing_command = ["lp", "-n", "2", "-d", printer.name, str(self.ARG_NAME_LABEL_OUTPUT)]
-
-    if not settings.DEBUG:
-      try:
-        subprocess.run(printing_command, check=True)
-      except subprocess.CalledProcessError:
-        logger = getLogger(ERROR_LOGGER)
-        logger.error(f"{printing_command} FAILED!")
-
-    else:
-      logger = getLogger(DEBUG_LOGGER)
-      logger.info(f"We would have run a command: {printing_command}, but because the system is in DEBUG mode it didn't")
 
   async def synchronize(self, layer: BaseChannelLayer, stop_event: asyncio.Event, queue: Queue):
     try:
