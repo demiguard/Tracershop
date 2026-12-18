@@ -181,23 +181,16 @@ class Command(BaseCommand):
 rf"""
 ^XA
 ^CI0
-^FO7,159^A0N,50^FH\^FDFluor-18-FDG (DKR14)^FS
-^FO7,321^A0N,38^FH\^FDAnv. inden:^FS
-^FO7,372^A0N,38^FH\^FDOpbevaring:^FS
-^FO628,219^A0N,38^FH\^FDDato:^FS
-^FO7,219^A0N,38^FH\^FDBatch nr.:^FS
-^FO557,372^A0N,38^FH\^FDSign:.............................^FS
-^FO243,374^A0N,38^FH\^FD0 - 25 \F8C^FS
-^FO246,321^A0N,38^FH\^FD{rendered_date} kl {rendered_expiry_time}^FS
-^FO4,270^A0N,38^FH\^FDAktivitet:^FS
-^FO246,270^A0N,38^FH\^FD{rendered_activity} MBq @ kl {rendered_fill_time}^FS
-^FO633,270^A0N,38^FH\^FDVol.:^FS
-^FO739,220^A0N,38^FH\^FD{rendered_date}^FS
-^FO736,270^A0N,38^FH\^FD{rendered_volume} ml^FS
-^FO237,219^A0N,38^FH\^FD{rendered_batch_nr}^FS
-^FO909,300^A0N,25^FH\^FDModtager:^FS
-^FO903,329^A0N,25^FH\^FD{rendered_owner}^FS
-^PQ1
+^FO200,200^A0N,40^FH\^FDFluor-18-FDG (DKR14)^FS
+^FO200,250^A0N,40^FH\^FDBatch nr.: {rendered_batch_nr}^FS
+^FO200,300^A0N,40^FH\^FDAktivitet: {rendered_activity} MBq @ {rendered_fill_time}^FS
+^FO200,350^A0N,40^FH\^FDAnv. inden: {rendered_date} {rendered_expiry_time}^FS
+^FO200,400^A0N,40^FH\^FDOpbevaring: 0 - 25\F8C^FS
+^FO700,200^A0N,40^FH\^FDDato: {rendered_date}^FS
+^FO700,250^A0N,40^FH\^FDVol.: {rendered_volume}^FS
+^FO800,300^A0N,25^FH\^FDModtager:^FS
+^FO800,330^A0N,25^FH\^FD{rendered_owner}^FS
+^FO500,400^A0N,40^FH\^FDSign:.............................^FS
 ^XZ
 """
     printing_command = ["lp", "-d", printer.name, str(self.ARG_NAME_LABEL_OUTPUT)]
